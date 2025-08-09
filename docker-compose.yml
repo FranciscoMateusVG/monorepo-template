@@ -1,0 +1,82 @@
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: mongodb
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  minio:
+    image: minio/minio
+    container_name: minio
+    ports:
+      - '9000:9000' # MinIO API
+      - '9001:9001' # MinIO Console
+    volumes:
+      - minio_data:/data
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password
+    command: server --console-address ":9001" /data
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  docuseal:
+    image: docuseal/docuseal:latest
+    container_name: docuseal
+    ports:
+      - '3010:3000'
+    environment:
+      DOCUSEAL_PUBLIC_URL: 'http://localhost:3000'
+      DOCUSEAL_STORAGE_TYPE: 's3'
+      DOCUSEAL_S3_ENDPOINT: 'http://minio:9000'
+      DOCUSEAL_S3_BUCKET: 'docuseal'
+      DOCUSEAL_S3_ACCESS_KEY_ID: 'admin'
+      DOCUSEAL_S3_SECRET_ACCESS_KEY: 'password'
+      DOCUSEAL_S3_REGION: 'us-east-1'
+      DOCUSEAL_S3_FORCE_PATH_STYLE: 'true'
+      DOCUSEAL_SMTP_HOST: 'smtp.mailtrap.io'
+      DOCUSEAL_SMTP_PORT: '2525'
+      DOCUSEAL_SMTP_USER: '<MAILTRAP_USER>'
+      DOCUSEAL_SMTP_PASS: '<MAILTRAP_PASS>'
+      DOCUSEAL_SMTP_FROM: 'noreply@yourdomain.com'
+      DOCUSEAL_SMTP_SECURE: 'false'
+    depends_on:
+      - minio
+    networks:
+      - app-network
+
+  waha:
+    image: devlikeapro/waha:arm
+    environment:
+      WHATSAPP_HOOK_URL: http://host.docker.internal:3000/whatsapp/webhook
+      WHATSAPP_HOOK_EVENTS: message,session.status
+    ports:
+      - '4004:3000'
+    networks:
+      - app-network
+
+  redis-dev:
+    image: redis:7-alpine
+    container_name: redis-dev
+    ports:
+      - '6379:6379'
+    restart: unless-stopped
+    networks:
+      - app-network
+
+volumes:
+  mongodb_data:
+  minio_data:
+
+networks:
+  app-network:
+    driver: bridge
